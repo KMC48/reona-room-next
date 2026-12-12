@@ -16,6 +16,7 @@ from smile_render import install as install_smile_render
 from smile_controls import install as install_smile_controls
 from room_display import install as install_room_display
 from performance import install as install_performance
+from room_target import PREFIX, ROOM
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "room"
@@ -23,7 +24,6 @@ CHUNKS = ROOT / "_next/static/chunks/app"
 STYLES = ROOT / "_next/static/css"
 BASE_PAGE = "page-85ca1bae30425368.js"
 BASE_STYLE = "c5594f4971dbb2e1.css"
-PREFIX = "/reona-room-next/"
 COMPACT = {"ensure_ascii": False, "separators": (",", ":")}
 VIDEO_LABEL, CHEKI_LABEL = (label for _, label in COLLECTIONS)
 HAIR_LABELS = {"long": "ロング", "short": "ショート", "twintails": "ツインテール"}
@@ -73,7 +73,7 @@ def wardrobe(script, html):
                           lambda _: picker, html, count=1)
     assert count == 1
     start = script.index("let V={uniform:")
-    end = script.index(',Y="reona-room-next.outfit"', start)
+    end = script.index(f',Y="{ROOM}.outfit"', start)
     profiles = "const outfitRig=Object.fromEntries(Object.entries(" + json.dumps(rigs, **COMPACT) + ").map(([key,{base,...overrides}])=>[key,Object.keys(overrides).length?{...F[base],...overrides}:F[base]]));"
     script = script[:start] + profiles + "let V=" + json.dumps(catalogue, **COMPACT) + script[end:]
     start = script.index('async function W(e){')
@@ -124,10 +124,11 @@ def hairstyle_switch(script, html):
     script = sub_once(script, '[C,P]=(0,n.useState)(null),',
                       '[C,P]=(0,n.useState)(null),[hairStyle,setHairStyle]=(0,n.useState)("long"),')
     script = sub_once(script, 'const saved=localStorage.getItem(Y);',
-                      'const savedHair=localStorage.getItem("reona-room-next.hair");'
+                      f'const savedHair=localStorage.getItem("{ROOM}.hair");'
                       'if(Object.hasOwn(hairLabels,savedHair))setHairStyle(savedHair);const saved=localStorage.getItem(Y);')
     script = sub_once(script, 'e=>{setReadyOutfit(e);try{localStorage.setItem(Y,e)}',
-                      '(e,hair)=>{setReadyOutfit(e);try{localStorage.setItem(Y,e);localStorage.setItem("reona-room-next.hair",hair)}')
+                      '(e,hair)=>{setReadyOutfit(e);try{localStorage.setItem(Y,e);'
+                      f'localStorage.setItem("{ROOM}.hair",hair)}}')
     script = sub_once(script, 'K,{outfit:C,emotion:e', 'K,{outfit:C,hairStyle,emotion:e')
     script = sub_once(script, 'function K({outfit:e,emotion:t', 'function K({outfit:e,hairStyle,emotion:t')
     script = sub_once(script, 'W(e).then(a=>', 'W(e,hairStyle).then(a=>')
@@ -339,13 +340,6 @@ def build():
     js = voice_bank(js, required)
     js = expression_voice(js)
     js = install_performance(js, sub_once)
-    previous = "https://kmc48.github.io/reona-room/"
-    caption = "従来版を見る ↗"
-    link = '(0,r.jsx)("a",{className:"version-link",href:"' + previous + '",target:"_blank",rel:"noopener noreferrer",children:"' + caption + '"})'
-    wordmark_end = 'children:"ROOM"})]})]})'
-    js = sub_once(js, wordmark_end, wordmark_end + ',' + link)
-    if 'class="version-link"' not in html:
-        html = sub_once(html, "</header>", f'<a class="version-link" href="{previous}" target="_blank" rel="noopener noreferrer">{caption}</a></header>')
     css = "\n".join(path.read_text("utf8") for path in [STYLES / BASE_STYLE, DATA / "wardrobe.css", DATA / "memory-layout.css", DATA / "mobile-chat.css", DATA / "conversation-entry.css", DATA / "room-ux.css", DATA / "venue-backgrounds.css", DATA / "comparison.css"])
     js_bytes, css_bytes = js.encode(), css.encode()
     page = "page-" + fingerprint(js_bytes) + ".js"

@@ -17,7 +17,7 @@ def check(browser, url, width):
         page.on("response", lambda res: errors.append((res.url, res.status)) if res.status >= 400 else None)
         page.goto(url)
         page.locator(".portrait-window[aria-busy=false]").wait_for()
-        expect(page.locator(".version-link")).to_have_attribute("href", "https://kmc48.github.io/reona-room/")
+        expect(page.locator(".version-link")).to_have_count(0)
         if width < 600:
             assert page.evaluate("""() => {
               const box = s => document.querySelector('.conversation-section > ' + s).getBoundingClientRect();

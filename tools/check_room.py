@@ -7,6 +7,7 @@ import re
 
 from playwright.sync_api import expect, sync_playwright
 from preview_room import preview
+from room_target import ROOM
 from check_personal_conversation import personal_conversation
 from room_display import MEET_MODE_ENABLED
 
@@ -89,7 +90,7 @@ def wardrobes(page):
         expect(avatar).to_have_attribute("aria-label", re.compile(item["label"] + "のれおな"), timeout=35000)
         choose_expression(page, "手を振る")
         expect(avatar).to_have_attribute("aria-label", re.compile(item["label"] + "のれおな・手を振る"))
-        page.wait_for_function("key => localStorage.getItem('reona-room-next.outfit') === key", arg=key)
+        page.wait_for_function("([name, key]) => localStorage.getItem(name) === key", arg=[ROOM + ".outfit", key])
         page.reload(wait_until="domcontentloaded")
         expect(avatar).to_have_attribute("aria-label", re.compile(item["label"] + "のれおな"), timeout=35000)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

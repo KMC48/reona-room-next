@@ -7,26 +7,7 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-/* The two rooms use separate settings. The link carries no conversation data. */
-.room-header .version-link {
-  color: #784854;
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  min-height: 44px;
-  margin-left: auto;
-  padding-inline: 5px;
-  white-space: nowrap;
-  text-decoration: underline;
-  text-underline-offset: .28em;
-  text-decoration-color: #c6a2a0;
-  font-size: 13px;
-  letter-spacing: .02em;
-}
-.room-header .version-link:hover { color: #502432; text-decoration-color: currentColor; }
-.room-header .version-link:focus-visible { outline: 2px solid #814958; outline-offset: 2px; }
 @media (max-width: 380px) {
-  .room-header .version-link { font-size: 12px; padding-inline: 0; }
   .room-header .wordmark { gap: 7px; letter-spacing: .06em; }
 }
 
