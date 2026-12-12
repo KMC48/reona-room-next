@@ -1,3 +1,12 @@
+/* The visitor's words and the character's spoken line have different roles. */
+.dialogue-bubble p .memory-excerpt, .chat-message.assistant p .memory-excerpt {
+  display: block;
+  margin-bottom: .32em;
+  color: #75535b;
+  font-size: max(12px, .85em);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
 /* The two rooms use separate settings. The link carries no conversation data. */
 .room-header .version-link {
   color: #784854;

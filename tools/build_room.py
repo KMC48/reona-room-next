@@ -198,10 +198,10 @@ def attribution(js, html):
 
 def expression_voice(js):
     js = sub_once(js, '((e,t=d)=>{let a=++z.current;',
-                  '((e,t=d,emotion)=>{const teary = emotion === "cry";let a=++z.current;')
-    js = sub_once(js, '$(s,aloud)', '$(s,aloud,e)')
+                  '((e,t=d,emotion,recordingOnly=false)=>{const teary = emotion === "cry";let a=++z.current;')
+    js = sub_once(js, '$(s,aloud)', '$(s,aloud,e,excerpt!==null)')
     js = sub_once(js, 'const changeVoice=e=>{h(e),j(""),e?$(a,!0):stopRoomSpeech()}',
-                  'const changeVoice=enabled=>{h(enabled),j(""),enabled?$(a,true,e):stopRoomSpeech()}')
+                  'const changeVoice=enabled=>{h(enabled),j(""),enabled?$(a,true,e,memoryExcerpt!==null):stopRoomSpeech()}')
     js = sub_once(js, 'startReonaAudio(slot, clip, clock, stillCurrent, finished, fallback)',
                   'startReonaAudio(slot, clip, clock, stillCurrent, finished, fallback, teary)')
     js = sub_once(js, 'r,systemVoice)}catch', 'r,systemVoice,teary)}catch')

@@ -88,7 +88,7 @@ function rememberMore(input, memory) {
       /どこ|会場|場所/u.test(input) ? details.place :
       /何色|振って|振った|持って|持ってた/u.test(input) ? details.item :
       /気持ち|どんな感じ|帰りは/u.test(input) ? details.feeling : null;
-    return recall ? {emotion:"neutral", text:"「" + recall + "」って、さっき教えてくれたよね。", personal:true} : null;
+    return recall ? memoryResponse("detail", recall) : null;
   }
   if (!["reflect","continue"].includes(memory.momentPrompt)) return null;
   const extra = momentDetails(input);
@@ -111,5 +111,5 @@ function rememberMore(input, memory) {
   const phrase = extra.seat || extra.place || extra.item;
   const scene = [memory.details.place, memory.details.seat, memory.details.item].filter(part =>
     part && part !== phrase && !phrase.includes(part)).join("、");
-  return {emotion:"neutral", text:phrase + "かあ。" + (scene ? scene + "。なんか、景色が浮かんできた。" : "その日、いちばん楽しみだったのって何？"), personal:true};
+  return memoryResponse(scene ? "scene" : "lookingForward", scene ? scene + "、" + phrase : phrase);
 }
