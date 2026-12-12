@@ -51,18 +51,21 @@ function conversationalReply(message, memory, hairStyle, outfit) {
   if (/辛いもの|辛い物/u.test(input) && !is("meal0", "noodles0", "noodles1")) return null;
   if (/悲し|泣きたい|つらい|寂し|さみし|落ち込|しんど|助けて|不安|こわい|怖い|もう無理|つかれ|疲れ|休みたい|話を聞いて/u.test(input)) return null;
   if (/^(?:れおな(?:ちゃん)?[、は]?)?(?:ロング(?:ヘア)?とショート(?:ヘア)?|ショート(?:ヘア)?とロング(?:ヘア)?|髪型)[、はだと]*(?:どっち|どちら)/u.test(input)) return say("hairChoice");
-  if (/^(?:れおな(?:ちゃん)?[、は]?)?(?:髪(?:の毛)?(?:を)?(?:切った|変えた)|ショート(?:ヘア)?にした|ロング(?:ヘア)?にした|今日の髪型|その髪型|髪短くなった)/u.test(input)) return say(hairStyle === "short" ? "hairShort" : "hairLong");
+  if (hairStyle === "twintails" && /^(?:れおな(?:ちゃん)?[、は]?)?(?:今日の|その)?(?:ツインテール|ツインテ|ついんてーる)(?:[、もがは]|似合|かわい|可愛|好き|いい|にした|だね|どう|$)/u.test(input)) return say("detail");
+  if (/^(?:れおな(?:ちゃん)?[、は]?)?(?:髪(?:の毛)?(?:を)?(?:切った|変えた)|ショート(?:ヘア)?にした|ロング(?:ヘア)?にした|今日の髪型|その髪型|髪短くなった)/u.test(input))
+    return say(hairStyle === "twintails" ? "detail" : hairStyle === "short" ? "hairShort" : "hairLong");
   if (/^(?:やっぱり?|僕は|今は|私は|れおなは)?ショート(?:ヘア)?(?:派|がいい|の方|のほう|が好き|も好き|かな|好き|いいね|似合|かわい|可愛|だね|が似合|も似合|に一票|$)/u.test(input))
     return say(hairStyle === "short" ? "shortFan" : "shortOther");
   if (/^(?:やっぱり?|僕は|今は|私は|れおなは)?ロング(?:ヘア)?(?:派|がいい|の方|のほう|が好き|も好き|かな|好き|いいね|似合|かわい|可愛|だね|が似合|も似合|に一票|$)/u.test(input))
     return say("longFan");
   if (is("hairChoice","hairShort","hairLong","clothes0","praise0","shortFan","shortOther","longFan")) {
-    if (/^(?:セーラー服|ブレザー|メイド服|ステージ衣装|その衣装|今日の衣装)/u.test(input)) return null;
+    if (/^(?:セーラー服|ブレザー|メイド服|ステージ衣装|(?:その|今日の)?[Tt]シャツ|その衣装|今日の衣装)/u.test(input)) return null;
     if (/どっちも|どちらも|両方|ぜんぶ|全部/u.test(input)) return say("both");
     if (/目元|瞳|^目|おめめ/u.test(input)) return say("eyes");
     if (/笑顔|笑った|口元|えがお/u.test(input)) return say("smile");
     if (outfit === "stage" && /花|はなかざり/u.test(input)) return say("flower");
-    if (outfit !== "sailor" && /リボン|りぼん/u.test(input)) return say("bow");
+    if (outfit === "tshirt" && /ピンク|イラスト|プリント|絵柄/u.test(input)) return say("detail");
+    if (outfit !== "sailor" && outfit !== "tshirt" && /リボン|りぼん/u.test(input)) return say("bow");
     if (/髪|毛先|前髪|似合|レース|袖|スカート|フリル|襟|色が|かわいいよ|可愛いよ|見えるよ/u.test(input)) return say("detail");
   }
   if (is("meal0","oneBowl","manyBowls","noodles0","noodles1","spice","notSpicy","sharing")) {

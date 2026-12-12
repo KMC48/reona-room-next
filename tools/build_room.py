@@ -26,6 +26,9 @@ BASE_STYLE = "c5594f4971dbb2e1.css"
 PREFIX = "/reona-room-next/"
 COMPACT = {"ensure_ascii": False, "separators": (",", ":")}
 VIDEO_LABEL, CHEKI_LABEL = (label for _, label in COLLECTIONS)
+HAIR_LABELS = {"long": "ロング", "short": "ショート", "twintails": "ツインテール"}
+# Long hair is part of the full-body painting. The ties sit above the bob crop.
+HAIR_CROPS = {"short": (205, 288), "twintails": (205, 144)}
 
 
 def sub_once(text, before, after):
@@ -51,16 +54,17 @@ def wardrobe(script, html):
     outfits = json.loads((DATA / "outfits.json").read_bytes())
     catalogue, rigs = {}, {}
     for key, item in outfits.items():
-        catalogue[key] = {"label": item["label"]}
-        catalogue[key]["shortHair"] = {}
+        variants = {style: {"left": left, "top": top} for style, (left, top) in HAIR_CROPS.items()}
+        catalogue[key] = {"label": item["label"], "hair": variants}
         rigs[key] = {"base": item["rig"], **item.get("motion", {})}
         paintings = {"portrait": f"{key}.webp", "wave": f"{key}-wave.webp",
                      "shy": f"{key}-shy.webp", "stageSmile": f"{key}-stage-smile.webp"}
         for pose, filename in paintings.items():
             file = f"wardrobe/{filename}"
             catalogue[key][pose] = PREFIX + file + "?v=" + fingerprint((ROOT / file).read_bytes())[:10]
-            patch = f"wardrobe/short/{filename}"
-            catalogue[key]["shortHair"][pose] = PREFIX + patch + "?v=" + fingerprint((ROOT / patch).read_bytes())[:10]
+            for style, variant in variants.items():
+                patch = f"wardrobe/{style}/{filename}"
+                variant[pose] = PREFIX + patch + "?v=" + fingerprint((ROOT / patch).read_bytes())[:10]
     labels = {key: item["label"] for key, item in outfits.items()}
     picker = picker_html("outfit", "衣装", labels, "uniform")
     html, count = re.subn(r'<fieldset class="outfit-switch">.*?</fieldset>|<label class="appearance-picker outfit-picker">.*?</label>',
@@ -104,30 +108,35 @@ def wardrobe(script, html):
 
 
 def hairstyle_switch(script, html):
-    styles = {"long": "ロング", "short": "ショート"}
-    control = picker_html("hair", "髪型", styles, "long")
+    control = picker_html("hair", "髪型", HAIR_LABELS, "long")
+    script = sub_once(script, 'const outfitLabels=', 'const hairLabels=' +
+                      json.dumps(HAIR_LABELS, **COMPACT) + ';\nconst outfitLabels=')
     html = re.sub(r'<select class="hair-switch"[^>]*>.*?</select>|<label class="appearance-picker hair-picker">.*?</label>',
                   '', html, count=1)
     html = sub_once(html, '<div class="stage-caption"', control + '<div class="stage-caption"')
     anchor = '(0,r.jsxs)("div",{className:"stage-caption"'
     script = sub_once(script, anchor, '(0,r.jsx)(AppearancePicker,{kind:"hair",caption:"髪型",'
-                      'value:hairStyle,onSelect:setHairStyle,choices:' + json.dumps(styles, **COMPACT) + '}),' + anchor)
+                      'value:hairStyle,onSelect:setHairStyle,choices:hairLabels}),' + anchor)
     script = sub_once(script, '[C,P]=(0,n.useState)(null),',
                       '[C,P]=(0,n.useState)(null),[hairStyle,setHairStyle]=(0,n.useState)("long"),')
     script = sub_once(script, 'const saved=localStorage.getItem(Y);',
-                      'if(localStorage.getItem("reona-room-next.hair")==="short")setHairStyle("short");const saved=localStorage.getItem(Y);')
+                      'const savedHair=localStorage.getItem("reona-room-next.hair");'
+                      'if(Object.hasOwn(hairLabels,savedHair))setHairStyle(savedHair);const saved=localStorage.getItem(Y);')
     script = sub_once(script, 'e=>{setReadyOutfit(e);try{localStorage.setItem(Y,e)}',
                       '(e,hair)=>{setReadyOutfit(e);try{localStorage.setItem(Y,e);localStorage.setItem("reona-room-next.hair",hair)}')
     script = sub_once(script, 'K,{outfit:C,emotion:e', 'K,{outfit:C,hairStyle,emotion:e')
     script = sub_once(script, 'function K({outfit:e,emotion:t', 'function K({outfit:e,hairStyle,emotion:t')
     script = sub_once(script, 'W(e).then(a=>', 'W(e,hairStyle).then(a=>')
-    # The long locks sway over the chest. For the bob, move only the tips near the jaw.
-    script = sub_once(script, 'hair:1.9*Math.sin', 'shortHair:n.hairStyle==="short",hair:1.9*Math.sin')
+    # Keep the elastics fixed to the head, easing into the motion at the ends.
+    script = sub_once(script, 'hair:1.9*Math.sin', 'hairStyle:n.hairStyle,hair:1.9*Math.sin')
     script = sub_once(script, '*H(505,930,t)*(1-H(1010,1135,t))',
-                      '*(a.shortHair ? .5*H(330,475,t)*(1-H(490,555,t)) : H(505,930,t)*(1-H(1010,1135,t)))')
+                      '*(a.hairStyle==="short" ? .5*H(330,475,t)*(1-H(490,555,t)) : '
+                      'a.hairStyle==="twintails" ? 1.45*H(310,890,t)*(1-H(995,1100,t)) : '
+                      'H(505,930,t)*(1-H(1010,1135,t)))')
     script = sub_once(script, 'u(e),s(e)', 'u({outfit:e,hairStyle}),s(e,hairStyle)')
     script = sub_once(script, '[e,p,s]);let f=!m&&(!h||h!==e),v=h?`${V[h].label}のれおな',
-                      '[e,hairStyle,p,s]);let f=!m&&(!h||h.outfit!==e||h.hairStyle!==hairStyle),v=h?`${h.hairStyle==="short"?"ショート":"ロング"}ヘア、${V[h.outfit].label}のれおな')
+                      '[e,hairStyle,p,s]);let f=!m&&(!h||h.outfit!==e||h.hairStyle!==hairStyle),'
+                      'v=h?`${hairLabels[h.hairStyle]}${h.hairStyle==="twintails"?"":"ヘア"}、${V[h.outfit].label}のれおな')
     return script, html
 
 

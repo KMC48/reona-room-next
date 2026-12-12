@@ -31,18 +31,18 @@ def hairstyles(page):
     picker = page.get_by_role("combobox", name="髪型", exact=True)
     avatar = page.locator(".character-canvas")
     expect(picker).to_have_value("long")
-    expect(picker.locator("option")).to_have_text(["ロング", "ショート"])
+    expect(picker.locator("option")).to_have_text(["ロング", "ショート", "ツインテール"])
     picker.select_option("short")
     expect(avatar).to_have_attribute("aria-label", re.compile("ショート"), timeout=35000)
-    page.add_init_script("""(() => {
+    page.add_init_script(r"""(() => {
         const poses = new WeakMap(), draw = CanvasRenderingContext2D.prototype.drawImage;
         CanvasRenderingContext2D.prototype.drawImage = function(source, ...args) {
             const result = draw.call(this, source, ...args);
             if (this.canvas.width === 1024 && this.canvas.height === 3302) {
-                if (source instanceof HTMLImageElement && source.src.includes('/wardrobe/short/')) {
-                    poses.set(this.canvas, new URL(source.src).pathname.split('/').pop());
+                if (source instanceof HTMLImageElement && /\/wardrobe\/(short|twintails)\//.test(source.src)) {
+                    poses.set(this.canvas, new URL(source.src).pathname.split('/').slice(-2).join('/'));
                 } else if (poses.has(source) && args.length === 2 && args[0] === 0 && args[1] === 0) {
-                    window.paintedShortPose = poses.get(source);
+                    window.paintedHairPose = poses.get(source);
                 }
             }
             return result;
@@ -50,19 +50,27 @@ def hairstyles(page):
     })()""")
     page.reload(wait_until="domcontentloaded")
     expect(picker).to_have_value("short")
-    for key, item in json.loads((ROOT / "room/outfits.json").read_bytes()).items():
-        choose(page, key)
-        expect(avatar).to_have_attribute("aria-label", re.compile("ショートヘア、" + item["label"]), timeout=35000)
-        for expression, suffix in [("照れる", "-shy"), ("手を振る", "-wave"),
-                                   ("ステージ笑顔", "-stage-smile"), ("笑う②", "")]:
-            choose_expression(page, expression)
-            page.wait_for_function("name => window.paintedShortPose === name",
-                                   arg=f"{key}{suffix}.webp", timeout=35000)
-            expect(avatar).to_have_attribute("aria-label", re.compile("ショートヘア、.*・" + expression))
+    for style, label in [("short", "ショートヘア"), ("twintails", "ツインテール")]:
+        picker.select_option(style)
+        for key, item in json.loads((ROOT / "room/outfits.json").read_bytes()).items():
+            choose(page, key)
+            prefix = label + "、" + item["label"] + "のれおな・"
+            expect(avatar).to_have_attribute("aria-label", re.compile(prefix), timeout=35000)
+            for expression, suffix in [("照れる", "-shy"), ("手を振る", "-wave"),
+                                       ("ステージ笑顔", "-stage-smile"), ("笑う②", "")]:
+                choose_expression(page, expression)
+                page.wait_for_function("name => window.paintedHairPose === name",
+                                       arg=f"{style}/{key}{suffix}.webp", timeout=35000)
+                expect(avatar).to_have_attribute("aria-label", re.compile(re.escape(prefix + expression)))
+    choose(page, "tshirt")
+    expect(avatar).to_have_attribute("aria-label", re.compile("ツインテール、Tシャツ"), timeout=35000)
+    page.reload(wait_until="domcontentloaded")
+    expect(picker).to_have_value("twintails")
+    expect(avatar).to_have_attribute("aria-label", re.compile("ツインテール、Tシャツ"), timeout=35000)
     page.get_by_role("button", name="キャラクターを大きく表示").click()
     expect(picker).to_be_visible()
     picker.select_option("long")
-    expect(avatar).to_have_attribute("aria-label", re.compile("ロングヘア、メイド服のれおな・笑う②"), timeout=35000)
+    expect(avatar).to_have_attribute("aria-label", re.compile("ロングヘア、Tシャツのれおな"), timeout=35000)
     page.reload(wait_until="domcontentloaded")
     expect(picker).to_have_value("long")
 
@@ -906,7 +914,7 @@ def full_body_view(page):
           const opaque=(y, rows) => ctx.getImageData(0,y,w,rows).data.some((v,i)=>i%4===3&&v>130);
           return !opaque(0,2) && !opaque(h-2,2) && opaque(Math.floor(h*.86),Math.floor(h*.13));
         }""", timeout=12000)
-    for outfit in ("uniform", "stage", "sailor", "maid"):
+    for outfit in json.loads((ROOT / "room/outfits.json").read_bytes()):
         choose(page, outfit)
         expect(page.locator(".portrait-window")).to_have_attribute("aria-busy", "false")
         check_paint()
@@ -1033,7 +1041,8 @@ def main():
             page.goto(url)
             expect(page.get_by_text("衣装", exact=True)).to_be_visible()
             expect(page.get_by_text("髪型", exact=True)).to_be_visible()
-            assert page.get_by_role("combobox", name="衣装").locator("option").all_text_contents() == ["ブレザー", "ステージ衣装", "セーラー服", "メイド服"]
+            assert page.get_by_role("combobox", name="衣装").locator("option").all_text_contents() == ["ブレザー", "ステージ衣装", "セーラー服", "メイド服", "Tシャツ"]
+            expect(page.get_by_role("combobox", name="髪型").locator("option")).to_have_text(["ロング", "ショート", "ツインテール"])
             expect(page.locator(".stage .focus-expression-toggle")).to_have_text("表情 · いつもの")
             expect(page.locator(".emotion-section, #focus-expression-list")).to_have_count(0)
             room_labels(page)

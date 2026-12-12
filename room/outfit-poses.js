@@ -1,10 +1,11 @@
 async function loadBody(outfit, pose, hairStyle) {
-  if (hairStyle !== "short") return q(outfit[pose]);
-  const [body, crop] = await Promise.all([q(outfit[pose]), q(outfit.shortHair[pose])]);
+  const variant = outfit.hair[hairStyle];
+  if (!variant) return q(outfit[pose]);
+  const [body, crop] = await Promise.all([q(outfit[pose]), q(variant[pose])]);
   // Poses share the registered full-length painting below the hair and shoulders.
   const {canvas, context} = D(body.width, body.height);
   context.drawImage(body, 0, 0);
-  const left = 205, top = 288;
+  const {left, top} = variant;
   context.clearRect(left, top, crop.width, crop.height);
   context.drawImage(crop, left, top);
   return canvas;
@@ -18,7 +19,8 @@ async function W(key, hairStyle) {
   // A live cheer only lasts as long as the line, so warm its image cache.
   if (key === "stage") {
     q(outfit.stageSmile).catch(() => {});
-    if (hairStyle === "short") q(outfit.shortHair.stageSmile).catch(() => {});
+    const variant = outfit.hair[hairStyle];
+    if (variant) q(variant.stageSmile).catch(() => {});
   }
   return {outfit: key, hairStyle, portrait, wave, faces, retryAfter: {}};
 }
