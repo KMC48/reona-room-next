@@ -17,7 +17,7 @@ async function W(key, hairStyle) {
     loadBody(outfit, "portrait", hairStyle), loadBody(outfit, "wave", hairStyle), q(FACE_ATLAS)
   ]);
   // A live cheer only lasts as long as the line, so warm its image cache.
-  if (key === "stage") {
+  if (outfit.stage) {
     q(outfit.stageSmile).catch(() => {});
     const variant = outfit.hair[hairStyle];
     if (variant) q(variant.stageSmile).catch(() => {});

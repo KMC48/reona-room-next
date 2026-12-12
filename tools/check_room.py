@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 COLLECTION_HEADING = "特典会でもらった言葉"
 QUOTE_LABEL = "動画メッセージ"
 CHEKI_LABEL = "チェキメッセージ"
+VIDEO_SOURCES = json.loads((ROOT / "room/video-sources.json").read_bytes())
 
 
 def choose(page, key):
@@ -143,10 +144,12 @@ def outfit_poses(page):
     expect_painting("sailor", "")
     send(page, "照れて")
     expect_painting("sailor", "-shy")
-    choose(page, "stage")
-    send(page, "アンコール！")
-    expect_painting("stage", "-stage-smile")
-    expect_painting("stage", "")
+    for key in ("stage2", "stage3", "stage"):
+        choose(page, key)
+        expect_painting(key, "")
+        send(page, "アンコール！")
+        expect_painting(key, "-stage-smile")
+        expect_painting(key, "")
     page.get_by_role("button", name="キャラクターを大きく表示").click()
     rail = page.get_by_role("group", name="表情の選択")
     # The expanded list is folded behind one button and closes after each choice.
@@ -384,16 +387,18 @@ def support_conversation(page):
     page.clock.resume()
 
 
-def cheki_date(line):
-    day = date.fromisoformat(line["date"])
+def message_date(line):
+    raw = line.get("date") or VIDEO_SOURCES.get(line["source"], {}).get("recordedOn")
+    if not raw:
+        return ""
+    day = date.fromisoformat(raw)
     return f"{day.year}年{day.month}月{day.day}日"
 
 
 def quote_caption(line):
-    # A cheki shows its date; a video shows only its scene (material IDs and timings stay in the source files).
-    if line["source"].startswith("C"):
-        return f'{CHEKI_LABEL} · {line["scene"]}（{cheki_date(line)}）'
-    return f'{QUOTE_LABEL} · {line["scene"]}'
+    kind = CHEKI_LABEL if line["source"].startswith("C") else QUOTE_LABEL
+    day = message_date(line)
+    return f'{kind} · {line["scene"]}' + (f"（{day}）" if day else "")
 
 
 def check_bubble(page, line):
@@ -471,7 +476,8 @@ def quotations(page):
     assert len(cheki) == len({line["id"] for line in cheki}) == 79
     first, _, guest_seats = lines[:3]
     assert [line["id"] for line in lines[:3]] == ["memory-v04", "memory-v06-b", "memory-v11"]
-    assert quote_caption(guest_seats) == QUOTE_LABEL + " · " + guest_seats["scene"]
+    assert quote_caption(guest_seats) == QUOTE_LABEL + " · " + guest_seats["scene"] + "（2022年3月15日）"
+    assert VIDEO_SOURCES["V10"]["recordedOn"] == "2020-11-28"
     longest = max(lines, key=lambda line: len(line["text"]))
     for index, card in enumerate(cheki):
         check_collection_item(page, CHEKI_LABEL, card)
@@ -484,14 +490,14 @@ def quotations(page):
     picker = page.get_by_role("combobox", name="チェキを選ぶ", exact=True)
     expect(picker).to_have_value(cheki[0]["source"])
     by_date = sorted(cheki, key=lambda card: (card["date"], card["source"]))
-    labels = [cheki_date(card) + "　" + card["scene"] for card in by_date]
+    labels = [message_date(card) + "　" + card["scene"] for card in by_date]
     assert picker.locator("option").all_text_contents() == labels
     assert len(set(labels)) == len(cheki)
     expect(picker.locator("option:checked")).to_have_text("2019年3月9日　バーチャルれおなへのリクエスト")
     same_day = [card for card in by_date if card["date"] == "2017-09-02"]
     assert len(same_day) == 2
     for card in same_day:
-        label = cheki_date(card) + "　" + card["scene"]
+        label = message_date(card) + "　" + card["scene"]
         picker.select_option(label=label)
         expect(page.locator(".chat-message.user p").last).to_have_text("チェキ · " + label)
         check_bubble(page, card)
@@ -516,6 +522,25 @@ def quotations(page):
     reply = send(page, "関係者席の思い出")
     expect(reply.locator("p")).to_have_text(guest_seats["text"])
     expect(reply.locator("small")).to_have_text(quote_caption(guest_seats))
+    video_picker = page.get_by_role("combobox", name="動画を選ぶ", exact=True)
+    expect(video_picker).to_have_value(guest_seats["id"])
+    ordered = sorted(lines, key=lambda line: (VIDEO_SOURCES[line["source"]].get("recordedOn") or "9999",
+                                              line["source"], line["start"]))
+    titles = ["　".join(filter(None, [message_date(line), line["scene"]])) for line in ordered]
+    assert video_picker.locator("option").all_text_contents() == titles
+    assert sum(line["source"] == "V06" for line in ordered) == 2
+    draft = page.get_by_role("textbox", name="キャラクターへのメッセージ")
+    draft.fill("入力中の文")
+    draft.blur()
+    for line, title in zip(ordered, titles):
+        video_picker.select_option(line["id"])
+        expect(video_picker).to_have_value(line["id"])
+        expect(page.locator(".chat-message.user p").last).to_have_text("動画 · " + title)
+        expect(page.locator(".memory-reading small")).to_have_text(quote_caption(line))
+        check_bubble(page, line)
+    expect(draft).to_have_value("入力中の文")
+    assert video_picker.evaluate("el => el.getBoundingClientRect().right <= innerWidth")
+    check_collection_item(page, QUOTE_LABEL, lines[(lines.index(ordered[-1]) + 1) % len(lines)])
     expect(send(page, "こんにちは").locator("small")).to_contain_text("創作")
     expect(page.locator(".dialogue-meta small")).to_have_count(0)
     expect(page.locator(".memory-reading")).to_have_count(0)
@@ -844,6 +869,12 @@ def check_focus_memories(page, cheki):
     page.keyboard.press("Escape")
     expect(menu).to_have_count(0)
     expect(toggle).to_be_focused()
+    videos = json.loads((ROOT / "room/video-lines.json").read_bytes())
+    for line in (line for line in videos if line["source"] == "V06"):
+        toggle.click()
+        menu.get_by_role("combobox", name="動画を日付で選ぶ").select_option(line["id"])
+        expect(menu).to_have_count(0)
+        check_bubble(page, line)
     card = sorted(cheki, key=lambda line: (line["date"], line["source"]))[-1]
     toggle.click()
     menu.get_by_role("combobox", name="チェキを日付で選ぶ").select_option(card["source"])
@@ -1041,7 +1072,8 @@ def main():
             page.goto(url)
             expect(page.get_by_text("衣装", exact=True)).to_be_visible()
             expect(page.get_by_text("髪型", exact=True)).to_be_visible()
-            assert page.get_by_role("combobox", name="衣装").locator("option").all_text_contents() == ["ブレザー", "ステージ衣装", "セーラー服", "メイド服", "Tシャツ"]
+            assert page.get_by_role("combobox", name="衣装").locator("option").all_text_contents() == [
+                "ブレザー", "ステージ衣装", "ステージ衣装②", "ステージ衣装③", "セーラー服", "メイド服", "Tシャツ"]
             expect(page.get_by_role("combobox", name="髪型").locator("option")).to_have_text(["ロング", "ショート", "ツインテール"])
             expect(page.locator(".stage .focus-expression-toggle")).to_have_text("表情 · いつもの")
             expect(page.locator(".emotion-section, #focus-expression-list")).to_have_count(0)

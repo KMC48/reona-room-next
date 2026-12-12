@@ -56,6 +56,8 @@ def wardrobe(script, html):
     for key, item in outfits.items():
         variants = {style: {"left": left, "top": top} for style, (left, top) in HAIR_CROPS.items()}
         catalogue[key] = {"label": item["label"], "hair": variants}
+        if item["rig"] == "stage":
+            catalogue[key]["stage"] = True
         rigs[key] = {"base": item["rig"], **item.get("motion", {})}
         paintings = {"portrait": f"{key}.webp", "wave": f"{key}-wave.webp",
                      "shy": f"{key}-shy.webp", "stageSmile": f"{key}-stage-smile.webp"}
@@ -86,6 +88,8 @@ def wardrobe(script, html):
     script = sub_once(script, 'es=ea?n.wave:n.portrait', 'es=bodyForEmotion(n,ee.emotion)')
     script = sub_once(script, '"stage"===localStorage.getItem(Y)&&(e="stage")', 'const saved=localStorage.getItem(Y);if(Object.hasOwn(V,saved))e=saved')
     script = sub_once(script, 'ea?F[n.outfit]:null', 'ea?outfitRig[n.outfit]:null')
+    script = sub_once(script, 'if (outfit !== "stage") return null;', 'if (!V[outfit]?.stage) return null;')
+    script = sub_once(script, '(!o || C!=="stage")', '(!o || !V[C]?.stage)')
     script = sub_once(script, 'arm===F.uniform?[.52,9.5]:[.26,4.8]', 'arm.registration??(arm===F.uniform?[.52,9.5]:[.26,4.8])')
     script = sub_once(script, 'function makeWaveLayer(', (DATA / "maid-wave.js").read_text("utf8") + '\nfunction makeWaveLayer(')
     script = sub_once(script, 'setTransform(1,slope,0,1,0,offset-slope*(820-x))',
@@ -283,9 +287,14 @@ def build():
     assert all(line["cue"].strip() for line in video)
     assert all(line["emotion"] in {"neutral", "wave", "shy", "happy", "angry", "cry"} for line in video)
     assert all(0 <= line["start"] < line["end"] <= sources[line["source"]]["seconds"] for line in video)
+    # Only the capture date (MP4 udta/date or QuickTime creationdate) of the matching SHA-256.
+    # File timestamps and movie header times may be from a later export.
+    for line in video:
+        if recorded_on := sources[line["source"]].get("recordedOn"):
+            line["date"] = date.fromisoformat(recorded_on).isoformat()
     dialogue = dialogue.replace("VIDEO_LINES", json.dumps(video, **COMPACT))
     js = sub_once(js, "function careReply(", dialogue + "\nfunction careReply(")
-    js = sub_once(js, "(meetVoice!==undefined&&meetTopicReply(e))||", "extraRoomReply(e,H.current,meetVoice!==undefined)||")
+    js = sub_once(js, "(meetVoice!==undefined&&meetTopicReply(e))||", "extraRoomReply(e,H.current,meetVoice!==undefined,videoId)||")
     js = sub_once(js, 'audienceCheer ? normalized.replace', '(audienceCheer || /(?:ずっと|いつも)応援して(?:る|います)/u.test(normalized)) ? normalized.replace')
     original_prompts = ["話を聞いて", "ちょっと不安", "手を振って"]
     prompts = [*original_prompts, "お腹すいた", "チェキ撮ろう"]
