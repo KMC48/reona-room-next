@@ -35,6 +35,7 @@ function personalMemoryReply(message, memory) {
   const recall = /(?:さっき|さきほど)(?:の|話した|伝えた)(?:話|思い出|こと)|(?:私|僕|わたし|ぼく)の思い出(?:を)?(?:覚えて|思い出して|聞かせて)|(?:思い出|あの話)(?:の)?(?:続き|つづき)|何(?:を)?(?:話した|覚えてる)/u.test(plain);
   if (/^(?:さっきの(?:話|思い出)|この(?:話|思い出)|(?:私の)?思い出)(?:は|を)?忘れて(?:ほしい)?$/u.test(plain)) {
     delete memory.momentText;
+    delete memory.details;
     delete memory.momentPrompt;
     memory.momentPaused = true;
     return fixed("pass");
@@ -68,6 +69,12 @@ function personalMemoryReply(message, memory) {
   if (knownMoment && (recall || (!memory.momentPaused && (missingAgain || missesArtist)))) {
     memory.momentPaused = false;
     memory.momentPrompt = "reflect";
+    const details = memory.details || {};
+    if (details.feeling || details.seat) {
+      const scene = [details.place, details.seat, details.item].filter(Boolean).join("、");
+      const feeling = details.feeling ? details.feeling + "って言ってたね。" : "";
+      return personal("さっきの「" + (scene || knownMoment) + "」の話だね。" + feeling + "今日は、もうちょっと一緒にいよっか。");
+    }
     const reminder = knownMoment.split("、").find(part => keepsakeDetail.test(part) && part.length >= 10) || knownMoment;
     return personal(chooseCareLine(memory, "moment-recall", [
       `さっき「${reminder}」って話してくれたね。あの話、もう少し聞いてもいい？`,
@@ -77,6 +84,10 @@ function personalMemoryReply(message, memory) {
   if (missesArtist && !memory.momentPaused) {
     memory.momentPrompt = "tell";
     return fixed("loss");
+  }
+  if (knownMoment && !memory.momentPaused && memory.momentPrompt !== "tell") {
+    const more = rememberMore(text, memory);
+    if (more) return more;
   }
 
   // Buttons, explicit requests and ordinary topic changes still use the
@@ -110,15 +121,23 @@ function personalMemoryReply(message, memory) {
     if (!/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(message)) return fixed("invite");
     const excerpt = momentExcerpt(message);
     memory.momentText = excerpt;
+    memory.details = momentDetails(text);
     memory.momentPrompt = "reflect";
     const photographed = /(?:写真|チェキ).{0,14}(?:撮った|撮れた|撮ってもらった)|(?:撮った|撮れた)(?:写真|チェキ)/u.test(text);
     const question = photographed ? "その一枚を見返すと、どんな気持ちになる？" : "そのときのこと、今思い返すとどんな感じ？";
     const opening = excerpt.endsWith("こと") ? `${excerpt}、聞かせてくれてありがと。` : `「${excerpt}」って話してくれたんだね。`;
     return personal(opening + question);
   }
-  if (memory.momentPrompt === "reflect" && knownMoment) {
+  if (["reflect", "continue"].includes(memory.momentPrompt) && knownMoment) {
     delete memory.momentPrompt;
+    if (/笑ってた|変顔だった|ピースしてた|真顔だった/u.test(text) && /チェキ|写真/u.test(knownMoment)) return continuation(memory,"poseAgain");
+    if (/そのチェキ|その写真|見返し|見返す|部屋に飾|大事にし/u.test(text) && /チェキ|写真/u.test(knownMoment)) return continuation(memory,"memoryPhoto");
+    if (/ただ聞いて|聞くだけ|黙って|言葉にならない/u.test(text)) return continuation(memory,"quiet");
+    if (/[？?]/u.test(text) || /作った|できた|ショート|ロング|バーチャル/u.test(text)) return null;
     return fixed("acknowledge");
+  }
+  if (memory.momentPrompt === "listen" && /^(?:うん|はい|えっと|それでね|そうなの|あのね)[。!…]*$/u.test(plain)) {
+    return continuation(memory, "listening");
   }
   if (memory.momentPrompt === "listen") {
     return {emotion: "neutral", text: chooseCareLine(memory, "moment-listen", [memoryLines.keepListening, memoryLines.acknowledge])};
