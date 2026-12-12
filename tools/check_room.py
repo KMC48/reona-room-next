@@ -144,7 +144,7 @@ def outfit_poses(page):
     expect_painting("sailor", "")
     send(page, "照れて")
     expect_painting("sailor", "-shy")
-    for key in ("stage2", "stage3", "stage"):
+    for key in ("stage2", "stage3", "stage4", "stage"):
         choose(page, key)
         expect_painting(key, "")
         send(page, "アンコール！")
@@ -1073,7 +1073,8 @@ def main():
             expect(page.get_by_text("衣装", exact=True)).to_be_visible()
             expect(page.get_by_text("髪型", exact=True)).to_be_visible()
             assert page.get_by_role("combobox", name="衣装").locator("option").all_text_contents() == [
-                "ブレザー", "ステージ衣装", "ステージ衣装②", "ステージ衣装③", "セーラー服", "メイド服", "Tシャツ"]
+                "ブレザー", "ステージ衣装", "ステージ衣装②", "ステージ衣装③", "ステージ衣装④",
+                "セーラー服", "メイド服", "Tシャツ"]
             expect(page.get_by_role("combobox", name="髪型").locator("option")).to_have_text(["ロング", "ショート", "ツインテール"])
             expect(page.locator(".stage .focus-expression-toggle")).to_have_text("表情 · いつもの")
             expect(page.locator(".emotion-section, #focus-expression-list")).to_have_count(0)
