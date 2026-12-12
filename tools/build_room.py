@@ -15,6 +15,7 @@ from room_ux import room_ux
 from smile_render import install as install_smile_render
 from smile_controls import install as install_smile_controls
 from room_display import install as install_room_display
+from performance import install as install_performance
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "room"
@@ -222,7 +223,9 @@ def voice_bank(js, required_texts):
     readings = {}
     for text, entry in bank.items():
         assert (ROOT / "voice" / entry["file"]).is_file()
-        clips[text] = [entry["file"], b64encode(bytes(entry["envelope"])).decode("ascii")]
+        cues = entry["vowels"]
+        assert len(cues) == len(entry["envelope"]) and set(cues) <= set("aiueon-"), entry["file"]
+        clips[text] = [entry["file"], b64encode(bytes(entry["envelope"])).decode("ascii"), cues]
         if "reading" in entry:
             readings[text] = entry["reading"]
     js = sub_once(js, "new SpeechSynthesisUtterance(e)",
@@ -248,6 +251,9 @@ def build():
     memory_lines = json.loads((DATA / "memory-lines.json").read_bytes())
     dialogue = (DATA / "dialogue.js").read_text("utf8").replace("ORIGINAL_TOPICS", json.dumps(topics, **COMPACT))
     dialogue = sub_once(dialogue, "EXPRESSION_LINES", json.dumps(expressions, **COMPACT))
+    continued = json.loads((DATA / "next-lines.json").read_bytes())
+    dialogue += "\n" + sub_once((DATA / "continuation.js").read_text("utf8"), "NEXT_LINES", json.dumps(continued, **COMPACT))
+    dialogue += "\n" + (DATA / "keepsake-replies.js").read_text("utf8")
     dialogue += "\n" + sub_once((DATA / "support-dialogue.js").read_text("utf8"), "SUPPORT_LINES", json.dumps(support, **COMPACT))
     dialogue += "\n" + sub_once((DATA / "personal-memory.js").read_text("utf8"), "MEMORY_LINES", json.dumps(memory_lines, **COMPACT))
     dialogue = sub_once(dialogue, "VIDEO_LABEL", json.dumps(VIDEO_LABEL, **COMPACT))
@@ -300,14 +306,29 @@ def build():
     js, html = install_smile_controls(js, html, sub_once)
     js, html = install_room_display(js, html, sub_once)
     js, html = hairstyle_switch(js, html)
+    js = sub_once(js, '||careReply(e,H.current,live?.emotion==="stageSmile")',
+                  '||(!live && meetVoice===undefined && conversationalReply(e,H.current,hairStyle,C))||careReply(e,H.current,live?.emotion==="stageSmile")')
+    js = sub_once(js, 't(e),F(e=>e+1),i(s),$(s,aloud)',
+                  'H.current.lastTurn=quote?.id ?? replyKeys.get(s);t(e),F(e=>e+1),i(s),$(s,aloud)')
+    js = sub_once(js, 'listeningLines[2]]):"今は用意された言葉で返す、ひとこと会話だよ。「応援して」や「一緒にお茶しよう」って、話しかけてみてね。"',
+                  'listeningLines[2]]):continuation(H.current,"retry").text')
     required = {line["text"] for line in video + cheki}
     required.update(memory_lines.values())
+    required.update(line for _, *lines in continued.values() for line in lines)
     required.update(text for topic in topics for text in topic["lines"])
     for collection in (expressions, support):
         required.update(text for group in collection.values() for text in group)
     js = voice_bank(js, required)
     js = expression_voice(js)
-    css = "\n".join(path.read_text("utf8") for path in [STYLES / BASE_STYLE, DATA / "wardrobe.css", DATA / "memory-layout.css", DATA / "mobile-chat.css", DATA / "conversation-entry.css", DATA / "room-ux.css", DATA / "venue-backgrounds.css"])
+    js = install_performance(js, sub_once)
+    previous = "https://kmc48.github.io/reona-room/"
+    caption = "従来版を見る ↗"
+    link = '(0,r.jsx)("a",{className:"version-link",href:"' + previous + '",target:"_blank",rel:"noopener noreferrer",children:"' + caption + '"})'
+    wordmark_end = 'children:"ROOM"})]})]})'
+    js = sub_once(js, wordmark_end, wordmark_end + ',' + link)
+    if 'class="version-link"' not in html:
+        html = sub_once(html, "</header>", f'<a class="version-link" href="{previous}" target="_blank" rel="noopener noreferrer">{caption}</a></header>')
+    css = "\n".join(path.read_text("utf8") for path in [STYLES / BASE_STYLE, DATA / "wardrobe.css", DATA / "memory-layout.css", DATA / "mobile-chat.css", DATA / "conversation-entry.css", DATA / "room-ux.css", DATA / "venue-backgrounds.css", DATA / "comparison.css"])
     js_bytes, css_bytes = js.encode(), css.encode()
     page = "page-" + fingerprint(js_bytes) + ".js"
     style = fingerprint(css_bytes) + ".css"

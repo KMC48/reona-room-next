@@ -554,7 +554,12 @@ def voice(page):
         texts.extend(text for group in collection.values() for text in group)
     texts.extend(json.loads((ROOT / "room/memory-lines.json").read_bytes()).values())
     texts.append("ここは、れおなをイメージしたお部屋だよ。気になるセリフがあったら、話しかけてみてね。")
-    rows = [bank[text] for text in texts]
+    continued = json.loads((ROOT / "room/next-lines.json").read_bytes())
+    texts.extend(line for _, *group in continued.values() for line in group)
+    assert not set(texts) - bank.keys()
+    rows = list(bank.values())
+    assert all(len(r["vowels"]) == len(r["envelope"]) and set(r["vowels"]) <= set("aiueon-")
+               and r["vowels"].strip("-") for r in rows)
     assert all(min(r["envelope"]) >= 0 and max(r["envelope"]) > 20 for r in rows)
     page.evaluate("""async rows => {
       const decoder = new AudioContext();
