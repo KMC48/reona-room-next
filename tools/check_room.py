@@ -130,11 +130,14 @@ def outfit_poses(page):
         page.wait_for_function("name => window.bodyPainting === name",
                                arg=f"{key}{suffix}.webp", timeout=35000)
 
+    # When run on its own this test starts with the uniform already painted.
+    # Move the arms once so the first portrait is drawn after the observer is installed.
+    choose_expression(page, "手を振る")
     outfits = json.loads((ROOT / "room/outfits.json").read_bytes())
     for key, outfit in outfits.items():
         choose(page, key)
         expect(page.locator(".character-canvas")).to_have_attribute(
-            "aria-label", re.compile(outfit["label"]), timeout=35000)
+            "aria-label", re.compile(outfit["label"] + "のれおな"), timeout=35000)
         for label, suffix in [("笑う②", ""), ("照れる", "-shy"), ("ステージ笑顔", "-stage-smile"),
                               ("ステージ笑顔", "-stage-smile"),
                               ("手を振る", "-wave"), ("いつもの", "")]:
